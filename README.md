@@ -25,7 +25,7 @@ All data is **synthetic**. No real emails or personal information are used. Both
 | Stage | Focus | Status |
 |-------|-------|--------|
 | 1 | Data loading and cleaning | Done |
-| 2 | Baseline models and evaluation | In progress (TF-IDF + logistic regression done; from-scratch version next) |
+| 2 | Baseline models and evaluation | Done |
 | 3 | Neural network (PyTorch) | Planned |
 | 4 | Embeddings and transformers | Planned |
 | 5 | LLM comparison | Planned |
@@ -47,6 +47,7 @@ Notebooks:
 - `02_baseline_models.ipynb`: split, dummy baseline, TF-IDF + logistic regression on v1
 - `03_v2_clean.ipynb`: clean the v2 data with `src/data.py`
 - `04_v2_models.ipynb`: the same model on v2, with error analysis
+- `05_from_scratch.ipynb`: logistic regression written from scratch in NumPy and compared with scikit-learn
 
 ---
 
@@ -193,10 +194,61 @@ In a review of 8 random v2 emails, the body alone identified the class in 7, and
 
 ---
 
+## Stage 2c: Logistic regression from scratch
+
+**Notebook:** `notebooks/05_from_scratch.ipynb`
+
+Softmax regression written in NumPy: softmax, cross-entropy loss, a hand-derived gradient, and a gradient descent loop, trained on the same TF-IDF features and split as Stage 2b. Two checks confirmed the implementation:
+
+- The initial loss with all weights at zero equals ln 4 = 1.3863, as expected for uniform probabilities over 4 classes.
+- The analytic gradient matched a numerical (finite-difference) estimate to 8 decimal places.
+
+### Learning rate
+
+Gradient descent for 300 steps, no regularization:
+
+| Learning rate | Final training loss | Validation accuracy |
+|--------------:|--------------------:|--------------------:|
+| 0.1 | 0.9493 | 0.845 |
+| 1 | 0.2964 | 0.954 |
+| 10 | 0.0903 | 0.960 |
+| 50 | 0.0221 | 0.966 |
+| 200 | 0.0026 | 0.948 |
+
+- lr=0.1 is too small: after 300 steps the loss is still high (underfitting).
+- No learning rate diverged, because TF-IDF values are small, so the gradients are small and large step sizes are needed. Learning rates cannot be compared across problems.
+- The lowest training loss (lr=200) did not give the best validation accuracy: the model memorizes the training emails.
+
+### L2 regularization
+
+Learning rate 10, 500 steps:
+
+| L2 strength | Train accuracy | Validation accuracy | Mean absolute weight |
+|------------:|---------------:|--------------------:|---------------------:|
+| 0 | 0.986 | 0.966 | 0.288 |
+| 1e-5 | 0.986 | 0.966 | 0.282 |
+| 1e-4 | 0.985 | 0.966 | 0.240 |
+| 1e-3 | 0.973 | 0.960 | 0.126 |
+| 1e-2 | 0.531 | 0.517 | 0.051 |
+
+Regularization shrinks the weights. Too much of it underfits: at 1e-2 both accuracies collapse. Differences of one email (0.6 points on 174 validation emails) are not treated as meaningful.
+
+### Comparison with scikit-learn
+
+| My model | Agreement with `LogisticRegression()` on validation |
+|----------|----------------------------------------------------:|
+| No regularization (λ = 0) | 98.3% (3 of 174 emails differ) |
+| L2 matched to scikit-learn (λ = 1/813) | 100% |
+
+- scikit-learn applies L2 regularization by default (`C=1.0`), which corresponds to λ = 1/(C·n) = 1/813 with n = 813 training emails. Once the objectives match, the two models make identical predictions.
+- Plain gradient descent and scikit-learn's L-BFGS optimizer reach the same answer because the loss is convex.
+- The 3 emails where the unregularized model and scikit-learn disagreed were all emails with too little information to classify (for example "Pricing starts at USD $5,950."). Disagreement between reasonable models is a cheap way to find uninformative or mislabeled emails.
+
+---
+
 ## Next steps
 
-- Logistic regression from scratch in NumPy (softmax, cross-entropy, gradient descent), compared with scikit-learn, with learning-rate and L2 regularization experiments
-- Neural network in PyTorch (Stage 3)
+- Neural network in PyTorch (Stage 3), reusing the same split and features
 - Embeddings and fine-tuning a pretrained transformer (Stage 4)
 
 ## How to run
