@@ -26,7 +26,7 @@ All data is **synthetic**. No real emails or personal information are used. Both
 |-------|-------|--------|
 | 1 | Data loading and cleaning | Done |
 | 2 | Baseline models and evaluation | Done |
-| 3 | Neural network (PyTorch) | Planned |
+| 3 | Neural network (PyTorch) | Done |
 | 4 | Embeddings and transformers | Planned |
 | 5 | LLM comparison | Planned |
 | 6 | RAG layer | Planned |
@@ -246,11 +246,35 @@ Regularization shrinks the weights. Too much of it underfits: at 1e-2 both accur
 
 ---
 
-## Next steps
+
 
 - Neural network in PyTorch (Stage 3), reusing the same split and features
-- Embeddings and fine-tuning a pretrained transformer (Stage 4)
+## Stage 3: Neural network (PyTorch)
 
+**Notebook:** `notebooks/06_neural_net.ipynb`
+
+One hidden layer (ReLU), trained with Adam and mini-batches of 32 on the same TF-IDF features and split as before. The 64-unit network has 124,804 parameters (logistic regression has 7,784). Autograd's gradient for a model with no hidden layer matched my hand-written logistic regression gradient (max difference 1.7e-9 for weights, 2.0e-8 for biases).
+
+| Setting (30 epochs) | Train loss | Validation loss | Validation accuracy |
+|---------------------|-----------:|----------------:|--------------------:|
+| hidden = 4 | 0.298 | 0.390 | 0.943 |
+| hidden = 16 | 0.086 | 0.187 | 0.948 |
+| hidden = 64 | 0.030 | 0.187 | 0.960 |
+| hidden = 256 | 0.007 | 0.223 | 0.960 |
+| dropout 0.3 | 0.041 | 0.186 | 0.954 |
+| dropout 0.6 | 0.060 | 0.180 | 0.954 |
+
+- hidden = 4 underfits (high training loss). hidden = 256 overfits in loss terms (tiny training loss, worse validation loss) while accuracy is unchanged, so loss revealed overfitting that accuracy hid.
+- **Seed variation:** five seeds gave 0.954 to 0.966 (mean 0.959, std 0.004), about ±1 email on 174. Differences of one or two emails between settings are noise.
+- **Early stopping:** the lowest validation loss came at epoch 18, with validation accuracy 0.960.
+
+### Neural network vs logistic regression
+
+Both reach 0.96 validation accuracy and make 7 errors each, 6 of them shared. The 4 emails where they differ are almost all emails with too little information, so the remaining errors come from the data, not from model capacity. The extra capacity of the network does not help on this dataset.
+
+
+## Next steps
+- Embeddings and fine-tuning a pretrained transformer (Stage 4)
 ## How to run
 
 ```bash
@@ -266,4 +290,3 @@ Open the notebooks in `notebooks/` in order. To clean a dataset from code:
 ```python
 from src.data import clean_emails
 df = clean_emails("data/raw/senior_living_emails_v2.csv")
-```
