@@ -27,7 +27,7 @@ All data is **synthetic**. No real emails or personal information are used. Both
 | 1 | Data loading and cleaning | Done |
 | 2 | Baseline models and evaluation | Done |
 | 3 | Neural network (PyTorch) | Done |
-| 4 | Embeddings and transformers | Planned |
+| 4 | Embeddings and transformers | Done |
 | 5 | LLM comparison | Planned |
 | 6 | RAG layer | Planned |
 | 7 | API and deployment | Planned |
@@ -272,9 +272,33 @@ One hidden layer (ReLU), trained with Adam and mini-batches of 32 on the same TF
 
 Both reach 0.96 validation accuracy and make 7 errors each, 6 of them shared. The 4 emails where they differ are almost all emails with too little information, so the remaining errors come from the data, not from model capacity. The extra capacity of the network does not help on this dataset.
 
+## Stage 4: Embeddings and a hybrid model
 
+**Notebook:** `notebooks/07_embeddings.ipynb`
+
+Each email is embedded with the pretrained `all-MiniLM-L6-v2` sentence transformer (384 dimensions, kept frozen), then classified with logistic regression. The `C` parameter was chosen on the validation set.
+
+| C | Train | Validation |
+|--:|------:|-----------:|
+| 0.1 | 0.852 | 0.851 |
+| 1 | 0.943 | 0.943 |
+| 10 | 0.974 | 0.954 |
+| 100 | 0.996 | 0.948 |
+
+### TF-IDF vs embeddings vs hybrid
+
+| Model | Validation accuracy | Probe set (12 hand-written emails) |
+|-------|--------------------:|-----------------------------------:|
+| TF-IDF + logistic regression | 0.960 | 10 / 12 |
+| Embeddings + logistic regression | 0.954 | 11 / 12 |
+| Hybrid (TF-IDF + embeddings) | 0.971 | 12 / 12 |
+
+- On the validation set the two single models are tied (167 vs 166 of 174), and only 4 of their 7 to 8 errors are shared.
+- All 4 genuine embedding errors were Other/Mixed emails (hiring notices, newsletters, holiday greetings) that TF-IDF classified correctly. Other/Mixed is defined by the kind of email rather than its topic, and embeddings encode topic.
+- The probe set (`data/probe_emails.csv`) holds 12 emails I wrote in my own words, avoiding the label vocabulary. TF-IDF missed two Memory Care emails that described memory loss without the training words, and embeddings recognised them. Embeddings missed one Assisted Living email that TF-IDF got right.
+- The hybrid combines both feature sets in one logistic regression and got all 12 probe emails right, with the best validation score. The gains on validation are small (2 to 3 emails) and within seed noise, and the probe is too small to prove anything, so the evidence supports the hybrid but doesn't settle it.
 ## Next steps
-- Embeddings and fine-tuning a pretrained transformer (Stage 4)
+- LLM comparison (Stage 5)
 ## How to run
 
 ```bash
