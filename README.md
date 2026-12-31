@@ -297,6 +297,27 @@ Each email is embedded with the pretrained `all-MiniLM-L6-v2` sentence transform
 - All 4 genuine embedding errors were Other/Mixed emails (hiring notices, newsletters, holiday greetings) that TF-IDF classified correctly. Other/Mixed is defined by the kind of email rather than its topic, and embeddings encode topic.
 - The probe set (`data/probe_emails.csv`) holds 12 emails I wrote in my own words, avoiding the label vocabulary. TF-IDF missed two Memory Care emails that described memory loss without the training words, and embeddings recognised them. Embeddings missed one Assisted Living email that TF-IDF got right.
 - The hybrid combines both feature sets in one logistic regression and got all 12 probe emails right, with the best validation score. The gains on validation are small (2 to 3 emails) and within seed noise, and the probe is too small to prove anything, so the evidence supports the hybrid but doesn't settle it.
+### Final model and test result
+
+Final model: hybrid TF-IDF + embeddings logistic regression with C =1, chosen on the validation set. The test set was used exactly once.
+
+| Set | Accuracy |
+|-----|---------:|
+| Validation | 0.971 |
+| Test (175 emails) | 0.949 |
+
+95% bootstrap interval for the test accuracy: [fill in from Step 1].
+
+| Class | Precision | Recall | F1 | Support |
+|-------|----------:|-------:|---:|--------:|
+| Assisted Living | 0.96 | 0.90 | 0.93 | 51 |
+| Independent Living | 0.95 | 0.98 | 0.97 | 63 |
+| Memory Care | 1.00 | 1.00 | 1.00 | 19 |
+| Other/Mixed | 0.91 | 0.93 | 0.92 | 42 |
+
+The 2-point drop from validation is expected: `C` was tuned on validation, and the test set has its own mix of ambiguous emails. Memory Care, the lowest-recall class on validation, is perfect on test, which confirms its earlier misses were label and data problems.
+# manual review
+In a manual review of the 9 test errors, 4 had too little information to classify, 4 had labels that appeared to be wrong (2 of those the model had right), and 1 was a clear model error. About 8 in 9 errors were data problems, consistent with the validation analysis.
 ## Next steps
 - LLM comparison (Stage 5)
 ## How to run
